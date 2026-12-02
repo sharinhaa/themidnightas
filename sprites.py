@@ -134,10 +134,12 @@ class PortaAutomatica(pygame.sprite.Sprite):
             if not self.is_open:
                 self.is_open = True
                 self.image = self.img_aberta
+                self.game.audio.play_at("door_open", self.rect.center)
         else:
             if self.is_open:
                 self.is_open = False
                 self.image = self.img_fechada
+                self.game.audio.play_at("door_close", self.rect.center)
 
 class Player(Entidade):
     def __init__(self, game, x, y):

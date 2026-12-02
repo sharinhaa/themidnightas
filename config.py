@@ -18,6 +18,8 @@ floor_color = (20, 20, 25)
 
 player_speed_base = 160
 player_speed_crouch = 90
+music_volume = 0.8
+sfx_volume = 0.9
 
 # Legenda:
 # 0 = Piso | 1 = Estante | 2 = Parede | 3 = Jogador | 4 = Saída

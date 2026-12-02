@@ -7,6 +7,7 @@ from sprites import *
 
 class Game:
     def __init__(self):
+        pygame.mixer.pre_init_(44100, -16, 2, 1024)
         pygame.init()
 
         self.screen = pygame.display.set_mode((width, height))
@@ -24,6 +25,10 @@ class Game:
         self.font_hud = pygame.font.SysFont("Courier New", 15, bold=True)
         self.font_hud_small = pygame.font.SysFont("Courier New", 13, bold=True)
         self.font_menu = pygame.font.SysFont("Arial", 16, bold=True)
+        self.mostrar_carregando("carregando áudio...")
+        self.audio = AudioManager()
+        self.intro = IntroManager()
+        self.pular_intro = False 
 
         # CARREGAMENTO DOS FUNDOS (Menu, Vitória e Derrota) 
         try:
@@ -80,6 +85,22 @@ class Game:
         self.secret_unlocked = False
         self.msg_feedback = ""
         self.msg_timer = 0
+
+    def mostrar_carregando (self, texto):
+         """Tela simples enquanto os recursos pesados carregam (a janela não parece travada)."""
+        self.screen.fill((12, 14, 22))
+        surf = self.font_ui.render(texto, True, (200, 200, 210))
+        self.screen.blit(surf, (width // 2 - surf.get_width() // 2, height // 2 - surf.get_height() // 2))
+        pygame.event.pump()
+        pygame.display.flip()
+
+    def iniciar_partida(self):
+        """Prepara o nível e entra na jogabilidade (usado ao fim da introdução, ao pulá-la e ao jogar de novo)."""
+        self.init_level()
+        self.audio.reset_gameplay()
+        self.audio.play("mission_start")
+        self.state = 'PLAYING'
+
 
     def mapear_blocos_estantes(self, grid):
         """Agrupa blocos conectados e ordena de A até Z seguindo a leitura natural (por fileira e coluna)."""
