@@ -1,5 +1,7 @@
 import pygame
 import sys
+from audio_manager import AudioManager 
+from introd import IntroManager
 import random 
 import copy
 from config import *
@@ -86,20 +88,20 @@ class Game:
         self.msg_feedback = ""
         self.msg_timer = 0
 
-    def mostrar_carregando (self, texto):
-         """Tela simples enquanto os recursos pesados carregam (a janela não parece travada)."""
-        self.screen.fill((12, 14, 22))
-        surf = self.font_ui.render(texto, True, (200, 200, 210))
-        self.screen.blit(surf, (width // 2 - surf.get_width() // 2, height // 2 - surf.get_height() // 2))
-        pygame.event.pump()
-        pygame.display.flip()
-
     def iniciar_partida(self):
         """Prepara o nível e entra na jogabilidade (usado ao fim da introdução, ao pulá-la e ao jogar de novo)."""
         self.init_level()
         self.audio.reset_gameplay()
         self.audio.play("mission_start")
         self.state = 'PLAYING'
+
+    def mostrar_carregando(self, texto):
+        """Tela simples enquanto os recursos pesados carregam (a janela não parece travada)."""
+        self.screen.fill((12, 14, 22))
+        surf = self.font_ui.render(texto, True, (200, 200, 210))
+        self.screen.blit(surf, (width // 2 - surf.get_width() // 2, height // 2 - surf.get_height() // 2))
+        pygame.event.pump()
+        pygame.display.flip()
 
 
     def mapear_blocos_estantes(self, grid):
@@ -280,6 +282,7 @@ class Game:
             if wall.tile_type == 4:
                 wall.kill()
 
+        self.audio.play_later("door_unlock", 0.45) #novo
         self.set_feedback("PORTA DE SAÍDA ABERTA!")
 
     def set_feedback(self, msg):
@@ -288,6 +291,7 @@ class Game:
 
     def trigger_catch(self):
         self.lives -= 1
+        self.audio.play("caught", cooldown=0.5) #novo
         if self.lives <= 0:
             self.state = 'GAMEOVER'
         else:
@@ -317,6 +321,7 @@ class Game:
                 wall.kill()
 
         self.decorar_teias_sala_secreta()
+        self.audio.play("secret_door")  #novo
 
         if self.quadro_pos_coords:
             col, row = self.quadro_pos_coords
@@ -335,6 +340,7 @@ class Game:
         if self.totem_sprite and self.totem_sprite.alive():
             self.totem_sprite.kill()
             self.has_totem = True
+            self.audio.play("totem_pickup") #novo
             self.score += 500
             self.set_feedback("RELÍQUIA DA SABEDORIA COLETADA! (+500 PTS)")
 
@@ -345,6 +351,7 @@ class Game:
         if self.chave_sprite and self.chave_sprite.alive():
             if player_box.colliderect(self.chave_sprite.rect):
                 self.has_secret_key = True
+                self.audio.play("key_pickup") #novo
                 self.score += 100
                 self.chave_sprite.kill()
                 self.set_feedback("Você pegou a Chave Dourada! Vá até a porta secreta!")
@@ -362,8 +369,10 @@ class Game:
                 if self.enigma_resolvido and self.has_secret_key:
                     self.trigger_easter_egg_unlock()
                 elif self.enigma_resolvido and not self.has_secret_key:
+                    self.audio.play("door_locked", cooldown=0.4) #novo
                     self.set_feedback("Pegue a Chave Dourada na sala do bibliotecário!")
                 else:
+                    self.audio.play("door_locked", cooldown=0.4)
                     self.set_feedback("Uma porta trancada por um ritual antigo...")
                 return
 
@@ -373,6 +382,7 @@ class Game:
                 if getattr(paper, 'is_easter_egg', False):
                     self.score += 50
                     letra_pista = getattr(paper, 'letter_hint', '?')
+                    self.audio.play("clue_pickup") #novo
                     self.pistas_coletadas.add(letra_pista)
                     
                     qtd_pistas = len(self.pistas_coletadas)
@@ -382,6 +392,7 @@ class Game:
                         self.set_feedback(f"Você achou um papel escondido com a letra [{letra_pista}]! ({qtd_pistas}/4)")
                 else:
                     self.papers_collected += 1
+                    self.audio.play("paper_pickup") #novo
                     self.score += 100
                     if self.papers_collected >= self.total_papers_needed:
                         if not self.exit_unlocked:
@@ -399,6 +410,7 @@ class Game:
                     letra = wall.letter_id
 
                     if len(self.pistas_coletadas) < len(self.correct_sequence):
+                        self.audio.play("shelf.click", 0.6) #novo
                         self.set_feedback(f"Estante [{letra}]")
                         return
 
@@ -418,13 +430,24 @@ class Game:
                         if self.easter_egg_sequence == self.correct_sequence:
                             self.enigma_resolvido = True
                             self.spawn_secret_key()
+                            self.audio.play("ritual_complete") #novo
                             self.set_feedback("Ritual concluído! A Chave Dourada surgiu na sala do bibliotecário!")
                         else:
+                            self.audio.play("shef_ok") #novo
                             self.set_feedback(f"Estante [{letra}] (*clique* {qtd}/4)")
                     else:
+                        if self.easter_egg_sequence:
+                            self.audio.play("shelf_wrong")
+                        else:
+                            self.audio.play("shelf_click", 0.6)
                         self.easter_egg_sequence = []
                         self.set_feedback(f"Estante [{letra}]")
                     return
+
+    def toggle_mute(self):
+        mudo = self.audio.toggle_mute()
+        if mudo is not None and self.state == 'PLAYING':
+            self.set_feedback("SOM DESLIGADO (M)" if mudo else "SOM LIGADO (M)")
 
     def handle_events(self):
         for event in pygame.event.get():
@@ -432,18 +455,30 @@ class Game:
                 self.running = False
 
             if event.type == pygame.KEYDOWN:
+                if event.type == pygame.K_m:
+                    self.toggle_mute()
+                    continue
+
                 if self.state == 'MENU':
                     if event.key in [pygame.K_LEFT, pygame.K_a]:
                         self.menu_index = (self.menu_index - 1) % 3
                     elif event.key in [pygame.K_RIGHT, pygame.K_d]:
                         self.menu_index = (self.menu_index + 1) % 3
+                        self.audio.play("ui_move")
                     elif event.key in [pygame.K_SPACE, pygame.K_RETURN]:
-                        if self.menu_index == 0:   self.state = 'SELECT_AVATAR'
-                        elif self.menu_index == 1: self.state = 'CREDITS'
-                        elif self.menu_index == 2: self.running = False
+                        if self.menu_index == 0: 
+                           self.audio.play("ui_select")
+                           self.pular_intro = False
+                           self.state = 'SELECT_AVATAR'
+                        elif self.menu_index == 1:
+                           self.audio.play("ui_select")
+                           self.state = 'CREDITS'
+                        elif self.menu_index == 2:
+                            self.running = False
 
                 elif self.state == 'CREDITS':
                     if event.key in [pygame.K_ESCAPE, pygame.K_SPACE, pygame.K_RETURN]:
+                        self.audio.play("ui_back")
                         self.state = 'MENU'
 
                 elif self.state == 'SELECT_AVATAR':
@@ -452,25 +487,45 @@ class Game:
                         self.lives = 3
                         self.papers_collected = 0
                         self.exit_unlocked = False
-                        self.init_level()
-                        self.state = 'PLAYING'
+                        if self.pular_intro:
+                            self.iniciar_partida()
+                        else:
+                            self.intro.reset()
+                            self.audio.intro_page(0)
+                            self.state = 'INTRO'
                     elif event.key == pygame.K_ESCAPE:
+                        self.audio.play("ui_back")
                         self.state = 'MENU'
+
+                elif self.state == 'INTRO':
+                    if event.key in [pygame.K_SPACE, pygame.k_RETURN]:
+                        if self.intro.next_page():
+                            self.iniciar_partida()
+                        else:
+                            self.audio.play("page_turn")
+                            self.audio.intro_page(self.intro.current_index)
+                    elif event.key == pygame.K_ESCAPE:
+                        self.iniciar_partida()
 
                 elif self.state == 'PLAYING':
                     if event.key in [pygame.K_SPACE, pygame.K_RETURN, pygame.K_e]:
                         self.check_bookshelf_interaction()
                     elif event.key == pygame.K_ESCAPE:
+                        self.audio.play("ui_back")
                         self.state = 'MENU'
 
                 elif self.state in ['GAMEOVER', 'VICTORY']:
                     if event.key in [pygame.K_r, pygame.K_SPACE, pygame.K_RETURN]:
+                        self.audio.play("ui_select")
+                        self.pular_intro = True
                         self.state = 'SELECT_AVATAR'
                     elif event.key in [pygame.K_ESCAPE, pygame.K_q]:
+                        self.audio.play("ui_back")
                         self.state = 'MENU'
 
                 elif self.state == 'EASTER_EGG':
                     if event.key in [pygame.K_r, pygame.K_ESCAPE, pygame.K_SPACE, pygame.K_RETURN]:
+                        self.audio.play("ui_back")
                         self.player.y += tilesize
                         self.player.hitbox.centery = int(self.player.y) + tilesize // 2
                         self.player.rect.center = self.player.hitbox.center
@@ -501,6 +556,7 @@ class Game:
                     self.state = "EASTER_EGG"
 
             if self.exit_unlocked and self.exit_rect:
+                self.audio.update_gameplay(dt, self.player, self.librarian, self.papers_collected)
                 if self.player.hitbox.colliderect(self.exit_rect):
                     self.score += 300
                     self.state = "VICTORY"
@@ -704,6 +760,9 @@ class Game:
             inst = self.font_ui.render("Pressione [ENTER] ou [ESPAÇO] para iniciar", True, yellow)
             self.screen.blit(inst, (width//2 - inst.get_width()//2, 480))
 
+        elif self.state == 'INTRO':
+            self.intro.draw(self.screen, self.font_title, self.font_hud, self.font_menu)
+
         elif self.state == 'PLAYING':
             self.screen.blit(self.cenario_bg, (0, 0))
             self.librarian.draw_vision_cone(self.screen)
@@ -743,6 +802,8 @@ class Game:
             dt = self.clock.tick(fps) / 1000.0
             self.handle_events()
             self.update(dt)
+            self.audio.set_scene(self.state)
+            self.audio.update(dt)
             self.draw()
 
         pygame.quit()
