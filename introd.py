@@ -38,7 +38,6 @@ class IntroManager:
             "INSTRUÇÕES DA MISSÃO DE REGENERAÇÃO:\n\n"
             "• OBJETIVO: Colete as 5 FOLHAS do trabalho nas mesas da biblioteca.\n"
             "• RADAR DE PERIGO: Fique atento ao campo de visão vermelho do Bibliotecário.\n"
-            "• SEGREDO: Teste a sequência 'I-F-R-N' nas estantes.\n"
             "• FUGA: Após pegar todas as folhas, escape pela PORTA DE SAÍDA!"
         ]
 

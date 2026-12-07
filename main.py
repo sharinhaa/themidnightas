@@ -9,7 +9,7 @@ from sprites import *
 
 class Game:
     def __init__(self):
-        pygame.mixer.pre_init_(44100, -16, 2, 1024)
+        pygame.mixer.pre_init(44100, -16, 2, 1024)
         pygame.init()
 
         self.screen = pygame.display.set_mode((width, height))
@@ -498,7 +498,7 @@ class Game:
                         self.state = 'MENU'
 
                 elif self.state == 'INTRO':
-                    if event.key in [pygame.K_SPACE, pygame.k_RETURN]:
+                    if event.key in [pygame.K_SPACE, pygame.K_RETURN]:
                         if self.intro.next_page():
                             self.iniciar_partida()
                         else:
