@@ -3,6 +3,8 @@ import math
 import random
 from config import *
 from collections import deque
+import re
+from pathlib import Path
 
 SECOES_ESTANTES = {}
 
@@ -141,17 +143,82 @@ class PortaAutomatica(pygame.sprite.Sprite):
                 self.image = self.img_fechada
                 self.game.audio.play_at("door_close", self.rect.center)
 
+    def _ordem_natural(caminho):
+       return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", caminho.name)]
+
 class Player(Entidade):
+    QUADRO = (64, 80)        # tamanho do quadro final na tela
+    PES = (32, 56)           # ponto (x, y) do quadro onde ficam os pés
+    TAM_MAX = (54, 72)       # largura/altura máximas do personagem dentro do quadro
+    NOMES = ("idle", "walk", "run", "crouch")
+    INTERVALOS = {"idle": 420, "walk": 125, "crouch": 180}   # ms por quadro
+
+
     def __init__(self, game, x, y):
         super().__init__(game, x, y)
         self.vx, self.vy = 0, 0
         self.is_crouching = False
-        
-        pygame.draw.circle(self.image, purple, (tilesize//2, tilesize//2), tilesize//2 - 2)
-        pygame.draw.rect(self.image, white, (tilesize//4, tilesize//4, tilesize//2, tilesize//2))
+        self.andando = False
+        self.facing_left = False
+
+        self.animacao_atual = "idle"
+        self.frame_atual = 0
+        self.tempo_animacao = 0
 
         self.hitbox = pygame.Rect(0, 0, tilesize - 10, tilesize - 10)
         self.hitbox.center = self.rect.center
+
+        self.animacoes = self.carregar_animacoes()
+        self.image = self.animacoes["idle"][0]
+        self.rect = self.image.get_rect(
+             center = self.hitbox.center
+        )
+
+    def carregar_animacoes (self):
+        base = Path(__file__).parent / "assets" / "carlos"
+        animacoes = {}
+
+        brutos = {}
+        for nome in self.NOMES:
+            pasta = base / nome
+            arquivos = sorted(pasta.glob("*.png"), key=_ordem_natural) if pasta.is_dir() else []
+            brutos[nome] = [pygame.image.load(str(a)).convert_alpha() for a in arquivos]
+
+        if not brutos["idle"]:
+            raise FileNotFoundError(f"Sprites idle não encontrados em: {base / 'idle'}")
+
+        todos = [im for quadros in brutos.values() for im in quadros]
+        tamanho = todos[0].get_size()
+        for im in todos:
+            if im.get_size() != tamanho:
+                raise ValueError(
+                    f"Os PNGs do Carlos têm tamanhos diferentes ({tamanho} e {im.get_size()}). "
+                    "Exporte todos com o mesmo tamanho de imagem."
+                )
+
+        corte = None
+        for im in todos:
+            r = im.get_bounding_rect()
+            if r.width and r.height:
+                corte = r.copy() if corte is None else corte.union(r)
+        if corte is None:
+            raise ValueError("Os sprites do Carlos estão totalmente transparentes.")
+
+        escala = min(self.TAM_MAX[0] / corte.width, self.TAM_MAX[1] / corte.height)
+        novo = (max(1, round(corte.width * escala)), max(1, round(corte.height * escala)))
+
+        direita, esquerda = {}, {}
+        for nome in self.NOMES:
+            origem = brutos[nome] or brutos["idle"]   # animação ausente -> usa idle
+            direita[nome], esquerda[nome] = [], []
+            for im in origem:
+                recorte = pygame.transform.scale(im.subsurface(corte).copy(), novo)
+                quadro = pygame.Surface(self.QUADRO, pygame.SRCALPHA)
+                quadro.blit(recorte, recorte.get_rect(midbottom=self.PES))
+                direita[nome].append(quadro)
+                esquerda[nome].append(pygame.transform.flip(quadro, True, False))
+        return direita, esquerda
+
 
     def get_input(self):
         self.vx, self.vy = 0, 0
@@ -164,8 +231,10 @@ class Player(Entidade):
             self.is_crouching = False
             speed = player_speed_base
 
-        if keys[pygame.K_LEFT] or keys[pygame.K_a]:  self.vx = -speed
+        if keys[pygame.K_LEFT] or keys[pygame.K_a]:  self.vx = -speed 
+        self.facing_left = True
         if keys[pygame.K_RIGHT] or keys[pygame.K_d]: self.vx = speed
+        self.facing_left = False
         if keys[pygame.K_UP] or keys[pygame.K_w]:    self.vy = -speed
         if keys[pygame.K_DOWN] or keys[pygame.K_s]:  self.vy = speed
 
@@ -173,14 +242,19 @@ class Player(Entidade):
             self.vx *= 0.7071
             self.vy *= 0.7071
 
+        self.andando = bool(self.vx or self.vy)
+
     def move_and_collide(self, dt):
         self.x += self.vx * dt
         self.hitbox.centerx = int(self.x) + tilesize // 2
         
         for wall in self.game.walls:
             if self.hitbox.colliderect(wall.hitbox):
-                if self.vx > 0: self.hitbox.right = wall.hitbox.left
-                elif self.vx < 0: self.hitbox.left = wall.hitbox.right
+                if self.vx > 0:
+                    self.hitbox.right = wall.hitbox.left
+                elif self.vx < 0: 
+                    self.hitbox.left = wall.hitbox.right
+
                 self.x = self.hitbox.centerx - tilesize // 2
                 self.vx = 0
 
@@ -189,16 +263,47 @@ class Player(Entidade):
         
         for wall in self.game.walls:
             if self.hitbox.colliderect(wall.hitbox):
-                if self.vy > 0: self.hitbox.bottom = wall.hitbox.top
-                elif self.vy < 0: self.hitbox.top = wall.hitbox.bottom
+                if self.vy > 0:
+                    self.hitbox.bottom = wall.hitbox.top
+                elif self.vy < 0:
+                    self.hitbox.top = wall.hitbox.bottom
+
                 self.y = self.hitbox.centery - tilesize // 2
                 self.vy = 0
 
-        self.rect.center = self.hitbox.center
+        def atualizar_animacao(self, dt):
+            if self.is_crouching:
+                nome = "crouch"
 
+            elif self.vx or self.vy:
+                nome = "walk"
+
+            else:
+                nome = "idle"
+                intervalo = self.INTERVALOS[nome]
+
+            if nome != self.animacao_atual:
+                  self.animacao_atual = nome
+            self.frame_atual = 0
+            self.tempo_animacao = 0
+
+        quadros = self.animacoes[nome]
+        self.tempo_animacao += dt * 1000
+
+        while self.tempo_animacao >= intervalo:
+            self.tempo_animacao -= intervalo
+            self.frame_atual = (
+                self.frame_atual + 1
+            ) % len(quadros)
+
+        origem = self.animacoes_esq if self.facing_left else self.animacoes
+        self.image = origem[nome][self.frame_atual]
+        self.rect = self.image.get_rect(center=self.hitbox.center)
+    
     def update(self, dt):
         self.get_input()
         self.move_and_collide(dt)
+        self.atualizar_animacao(dt)
 
 class Librarian(pygame.sprite.Sprite):
     def __init__(self, game, x, y):
