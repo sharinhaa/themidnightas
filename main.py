@@ -60,6 +60,17 @@ class Game:
         except (pygame.error, FileNotFoundError):
             self.derrota_bg = None
 
+        # CARREGAMENTO DO AVATAR
+        try:
+            avatar = pygame.image.load("imagens/avatar_carlos.png").convert_alpha()
+            self.avatar_img = pygame.transform.scale(avatar, (192, 192))
+        except (pygame.error, FileNotFoundError):
+            try:
+                avatar = pygame.image.load("imagens/avatar_carlos.jpg").convert()
+                self.avatar_img = pygame.transform.scale(avatar, (192, 192))
+            except (pygame.error, FileNotFoundError):
+                self.avatar_img = None
+
         # CARREGAMENTO DA IMAGEM DO GUARDIÃO DA SABEDORIA (EASTER EGG)
         try:
             img = pygame.image.load("imagens/Guardião_da_Sabedoria.png").convert_alpha()
@@ -751,18 +762,27 @@ class Game:
             self.screen.blit(c3, (width//2 - c3.get_width()//2, 340))
 
         elif self.state == 'SELECT_AVATAR':
+            self.screen.fill((15, 16, 22))
             t_surf = self.font_title.render("SELEÇÃO DE AVATAR", True, white)
             self.screen.blit(t_surf, (width//2 - t_surf.get_width()//2, 60))
 
-            pygame.draw.rect(self.screen, purple, (width//2 - 100, 140, 200, 200), 4)
-            pygame.draw.circle(self.screen, purple, (width//2, 220), 50)
-            pygame.draw.rect(self.screen, white, (width//2 - 25, 195, 50, 50))
+            box_x = width // 2 - 100
+            box_y = 140
+            pygame.draw.rect(self.screen, (215, 175, 65), (box_x, box_y, 200, 200), 4)
 
-            self.screen.blit(self.font_ui.render("Carlos Eugênio", True, white), (width//2 - 55, 360))
-            self.screen.blit(self.font_ui.render("Especialidade: Camuflagem em sombras", True, light_gray), (width//2 - 140, 395))
+            if self.avatar_img:
+                self.screen.blit(self.avatar_img, (box_x + 4, box_y + 4))
+            else:
+                pygame.draw.circle(self.screen, purple, (width//2, 220), 50)
+                pygame.draw.rect(self.screen, white, (width//2 - 25, 195, 50, 50))
 
-            inst = self.font_ui.render("Pressione [ENTER] ou [ESPAÇO] para iniciar", True, yellow)
-            self.screen.blit(inst, (width//2 - inst.get_width()//2, 480))
+            nome_surf = self.font_ui.render("Carlos Eugênio", True, yellow)
+            desc_surf = self.font_ui.render("Estudante inteligente e cauteloso", True, light_gray)
+            inst_surf = self.font_ui.render("Pressione [ENTER] ou [ESPAÇO] para iniciar", True, white)
+
+            self.screen.blit(nome_surf, (width//2 - nome_surf.get_width()//2, 360))
+            self.screen.blit(desc_surf, (width//2 - desc_surf.get_width()//2, 395))
+            self.screen.blit(inst_surf, (width//2 - inst_surf.get_width()//2, 480))
 
         elif self.state == 'INTRO':
             self.intro.draw(self.screen, self.font_title, self.font_hud, self.font_menu)
