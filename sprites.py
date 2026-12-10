@@ -536,213 +536,163 @@ class Librarian(pygame.sprite.Sprite):
         self.choose_next_cell()
 
     def _criar_sprites(self):
+        """Gera pixel art (64x80) detalhado e orgânico do Bibliotecário Noturno."""
         W, H = self.QUADRO  # (64, 80)
 
-        PAL = {
-            "K": (14, 12, 16),       # Contorno escuro
-            "P": (206, 130, 76),     # Pele base
-            "L": (236, 168, 114),    # Pele iluminada
-            "B": (252, 206, 162),    # Brilho testa/nariz
-            "S": (148, 84, 44),      # Pele sombra
-            "W": (236, 238, 242),    # Branco barba/cabelo
-            "H": (252, 253, 255),    # Brilho barba/sobrancelha
-            "G": (164, 172, 184),    # Sombra barba/cabelo
-            "E": (246, 248, 252),    # Esclera olho
-            "I": (18, 20, 26),       # Íris olho
-            "R": (225, 38, 38),      # Olho vermelho perseguição
-            "M": (44, 34, 24),       # Paletó marrom base
-            "N": (66, 52, 38),       # Paletó luz
-            "D": (24, 18, 12),       # Paletó sombra
-            "C": (214, 210, 202),    # Camisa clara
-            "A": (156, 150, 142),    # Camisa sombra
-            "T": (34, 26, 20),       # Calça marrom
-            "U": (52, 42, 32),       # Calça luz
-            "Z": (20, 16, 13),       # Sapato
-            "Y": (48, 40, 32),       # Sapato brilho
-        }
+        CONTORNO = (12, 10, 14)
+        PELE = (204, 128, 74)
+        PELE_LUZ = (236, 168, 114)
+        PELE_BRILHO = (250, 200, 155)
+        PELE_SOMBRA = (148, 84, 44)
 
-        # Cabeça (22x21) com olhos proporcionais, sobrancelhas brancas e barba cheia fechada
-        CABECA = [
-            "......KKKKKKKKKK......",
-            "....KKLLLLBBBBLLKK....",
-            "...KLLLLLLLLBBBBLLK...",
-            "..KLLLLLLLLLLLLLLPPK..",
-            ".KWWKPPPPSSSSSSPPPPPK.",
-            "KWWWWKPPPPPPPPPPPPPPPK",
-            "KWWGWKPPPHHHHPPKKHHHK.",
-            "KWWGKPPPHHHHHHKKHHHHHK",
-            ".KWKKPPKKKEIKKPPKKEIWK",
-            ".KPPKPPKPPPPPPPPPPPPPK",
-            ".KPSPPPKPPPPPPLLLPPPPK",
-            ".KPSSPPKPPPPPPPLLPPPSK",
-            "..KPPWWKWHHHHHHHHHHWWK",
-            "..KWWWWWHHHHHHHHHHHHWWK",
-            "...KWWWHHWWWWWWWWWHWWK",
-            "...KWWWHWWGGGGGGGWWHWK",
-            "....KWWWWWWWWWWWWWWWK.",
-            ".....KWWGGGGGGGGWWWK..",
-            "......KKGGGGGGGGKK....",
-            "........KKKKKKKK......",
-        ]
+        BRANCO = (234, 236, 240)
+        BRANCO_LUZ = (250, 252, 255)
+        BRANCO_SOMBRA = (168, 174, 184)
+        OLHO_BRANCO = (242, 244, 248)
+        OLHO_IRIS = (18, 20, 26)
 
-        # Tronco corpulento (22x16)
-        TRONCO = [
-            ".....KKKKKKKKKKKK.....",
-            "...KKNNNNNNNNMMMMKK...",
-            "..KNNNNNNMMMMMMMMMMK..",
-            ".KNNNNNMMMMMMMMMMCCMK.",
-            ".KNNNNMMMMMMMMMMCAAMK.",
-            "KNNNNMMMMMMMMMMCCKAMK.",
-            "KNNNMMMMMMMMMMMCCAMMK.",
-            "KNNNMMMMMMMMMMCCKAMMK.",
-            "KNNNMMMMMMMMMMCCAMMMK.",
-            "KNNNMMKKKKMMMMCCAMMMK.",
-            "KNNNMMKDDKMMMMCCAMMMK.",
-            "KNNNMMMMMMMMMMCCAMMMK.",
-            ".KNNMMMMMMMMMMCCAMMK..",
-            ".KDDMMMMMMMMMMCCAMMK..",
-            "..KKDDDDDDDDDDKKKKK...",
-            "....KKKKKKKKKK........",
-        ]
+        PALETO = (44, 34, 24)
+        PALETO_LUZ = (68, 54, 40)
+        PALETO_SOMBRA = (24, 18, 12)
+        CAMISA = (212, 208, 200)
+        CAMISA_SOMBRA = (155, 150, 142)
 
-        def blit_mapa(surf, mapa, ox, oy, chasing=False):
-            for ry, linha in enumerate(mapa):
-                for rx, ch in enumerate(linha):
-                    if ch == ".":
-                        continue
-                    cor = PAL["R"] if (ch == "I" and chasing) else PAL[ch]
-                    surf.set_at((int(ox + rx), int(oy + ry)), cor)
+        CALCA = (34, 26, 20)
+        CALCA_LUZ = (50, 40, 32)
+        SAPATO = (22, 18, 14)
+        SAPATO_LUZ = (46, 38, 30)
 
-        def desenhar_perna(surf, x_quadril, y_quadril, x_pe, y_pe, cor_calca, cor_luz, frente=True):
-            passos = 12
-            for i in range(passos + 1):
-                t = i / passos
-                joelho = -2.0 * math.sin(t * math.pi) if frente else 1.2 * math.sin(t * math.pi)
-                px_c = x_quadril + (x_pe - x_quadril) * t + joelho
-                py_c = y_quadril + (y_pe - y_quadril) * t
-                pygame.draw.circle(surf, PAL["K"], (int(px_c), int(py_c)), 4)
-            for i in range(passos + 1):
-                t = i / passos
-                joelho = -2.0 * math.sin(t * math.pi) if frente else 1.2 * math.sin(t * math.pi)
-                px_c = x_quadril + (x_pe - x_quadril) * t + joelho
-                py_c = y_quadril + (y_pe - y_quadril) * t
-                pygame.draw.circle(surf, cor_calca, (int(px_c), int(py_c)), 3)
-                surf.set_at((int(px_c) - 1, int(py_c)), cor_luz)
-
-            sx, sy = int(x_pe) - 3, int(y_pe)
-            pygame.draw.ellipse(surf, PAL["K"], (sx - 1, sy - 2, 11, 6))
-            pygame.draw.ellipse(surf, PAL["Z"], (sx, sy - 1, 9, 4))
-            pygame.draw.line(surf, PAL["Y"], (sx + 2, sy), (sx + 6, sy))
-
-        def desenhar_braco(surf, x_ombro, y_ombro, x_mao, y_mao, cor_manga, cor_luz, frente=True):
-            passos = 12
-            for i in range(passos + 1):
-                t = i / passos
-                cotovelo = -2.5 * math.sin(t * math.pi) if frente else 1.5 * math.sin(t * math.pi)
-                bx = x_ombro + (x_mao - x_ombro) * t + cotovelo
-                by = y_ombro + (y_mao - y_ombro) * t + abs(cotovelo) * 0.35
-                pygame.draw.circle(surf, PAL["K"], (int(bx), int(by)), 4)
-            for i in range(passos + 1):
-                t = i / passos
-                cotovelo = -2.5 * math.sin(t * math.pi) if frente else 1.5 * math.sin(t * math.pi)
-                bx = x_ombro + (x_mao - x_ombro) * t + cotovelo
-                by = y_ombro + (y_mao - y_ombro) * t + abs(cotovelo) * 0.35
-                pygame.draw.circle(surf, cor_manga, (int(bx), int(by)), 3)
-                surf.set_at((int(bx) - 1, int(by) - 1), cor_luz)
-
-            # Mão fechada na ponta da manga (sem círculo separado)
-            mx, my = int(x_mao), int(y_mao)
-            pygame.draw.circle(surf, PAL["K"], (mx, my), 4)
-            pygame.draw.circle(surf, PAL["P"], (mx, my), 3)
-            surf.set_at((mx, my - 1), PAL["L"])
+        def px(surf, x, y, w, h, cor):
+            pygame.draw.rect(surf, cor, (int(x), int(y), int(w), int(h)))
 
         def desenhar_quadro(chasing, frame):
             s = pygame.Surface((W, H), pygame.SRCALPHA)
             cx = self.PES[0]      # 32
             base_y = self.PES[1]  # 56
 
-            fase = (frame / 6.0) * 2.0 * math.pi
-            passo = math.sin(fase)
-            passo_oposto = math.sin(fase + math.pi)
+            sombra_surf = pygame.Surface((30, 8), pygame.SRCALPHA)
+            pygame.draw.ellipse(sombra_surf, (0, 0, 0, 125), (0, 0, 30, 8))
+            s.blit(sombra_surf, (cx - 15, base_y - 4))
 
-            ergue_dir = max(0.0, -math.cos(fase)) * 2.5
-            ergue_esq = max(0.0, -math.cos(fase + math.pi)) * 2.5
-            bob = int(round(abs(math.cos(fase)) * 1.5))
-
-            sombra_surf = pygame.Surface((34, 8), pygame.SRCALPHA)
-            pygame.draw.ellipse(sombra_surf, (0, 0, 0, 125), (0, 0, 34, 8))
-            s.blit(sombra_surf, (cx - 17, base_y - 3))
+            ciclo = [
+                (0, -4, 4, -2, 2),
+                (-1, -1, 1, -1, 1),
+                (0, 4, -4, 2, -2),
+                (-1, 1, -1, 1, -1),
+            ]
+            bob, passo_esq, passo_dir, braco_tras, braco_frente = ciclo[frame % 4]
 
             y_cintura = base_y - 14 + bob
-            y_ombro = y_cintura - 14
-            y_cabeca = y_ombro - 16
+            alt_tronco = 15
+            y_ombro = y_cintura - alt_tronco
+            y_cabeca = y_ombro - 17
 
-            # 1. Perna de trás
-            desenhar_perna(
-                s,
-                x_quadril=cx - 3,
-                y_quadril=y_cintura,
-                x_pe=cx - 4 + passo_oposto * 6.5,
-                y_pe=base_y - 3 - ergue_esq,
-                cor_calca=PAL["T"],
-                cor_luz=PAL["U"],
-                frente=False,
-            )
+            # --- 1. PERNAS ROBUSTAS E SAPATOS ARREDONDADOS ---
+            y_pe_e = base_y - 5 - max(0, -passo_esq // 3)
+            y_pe_d = base_y - 5 - max(0, -passo_dir // 3)
+            px(s, cx - 8 + passo_esq, y_cintura - 1, 8, y_pe_e - y_cintura + 1, CONTORNO)
+            px(s, cx - 7 + passo_esq, y_cintura, 6, y_pe_e - y_cintura, CALCA)
+            px(s, cx + passo_dir, y_cintura - 1, 8, y_pe_d - y_cintura + 1, CONTORNO)
+            px(s, cx + 1 + passo_dir, y_cintura, 6, y_pe_d - y_cintura, CALCA_LUZ)
 
-            # 2. Perna da frente
-            desenhar_perna(
-                s,
-                x_quadril=cx + 2,
-                y_quadril=y_cintura,
-                x_pe=cx + 2 + passo * 6.5,
-                y_pe=base_y - 3 - ergue_dir,
-                cor_calca=PAL["U"],
-                cor_luz=PAL["M"],
-                frente=True,
-            )
+            px(s, cx - 9 + passo_esq, y_pe_e, 10, 5, CONTORNO)
+            px(s, cx - 8 + passo_esq, y_pe_e + 1, 8, 3, SAPATO)
+            px(s, cx - 7 + passo_esq, y_pe_e + 1, 5, 1, SAPATO_LUZ)
 
-            # 3. Braço de trás
-            desenhar_braco(
-                s,
-                x_ombro=cx - 6,
-                y_ombro=y_ombro + 4,
-                x_mao=cx - 6 + passo * 4.5,
-                y_mao=y_cintura - 1,
-                cor_manga=PAL["D"],
-                cor_luz=PAL["M"],
-                frente=False,
-            )
+            px(s, cx + passo_dir, y_pe_d, 11, 5, CONTORNO)
+            px(s, cx + 1 + passo_dir, y_pe_d + 1, 9, 3, SAPATO)
+            px(s, cx + 2 + passo_dir, y_pe_d + 1, 6, 1, SAPATO_LUZ)
 
-            # 4. Tronco encorpado
-            blit_mapa(s, TRONCO, cx - 11, y_ombro, chasing)
+            # --- 2. BRAÇO DE TRÁS ---
+            x_br_t = cx - 10 + braco_tras
+            y_br_t = y_ombro + 3
+            px(s, x_br_t, y_br_t, 6, 11, CONTORNO)
+            px(s, x_br_t + 1, y_br_t + 1, 4, 8, PALETO_SOMBRA)
+            px(s, x_br_t + 1, y_br_t + 9, 4, 3, PELE_SOMBRA)
 
-            # 5. Cabeça expressiva com barba fechada e olhos proporcionais
-            blit_mapa(s, CABECA, cx - 10, y_cabeca, chasing)
+            # --- 3. TRONCO CORPUDO E ARREDONDADO ---
+            x_tr = cx - 10
+            px(s, x_tr + 2, y_ombro - 1, 16, alt_tronco + 2, CONTORNO)
+            px(s, x_tr, y_ombro + 1, 20, alt_tronco - 1, CONTORNO)
+            px(s, x_tr + 2, y_ombro, 16, alt_tronco, PALETO)
+            px(s, x_tr + 1, y_ombro + 2, 18, alt_tronco - 3, PALETO)
+            px(s, x_tr + 1, y_ombro + 2, 4, alt_tronco - 4, PALETO_LUZ)
+            px(s, x_tr + 15, y_ombro + 2, 4, alt_tronco - 3, PALETO_SOMBRA)
+            px(s, x_tr + 4, y_ombro + 9, 5, 1, PALETO_SOMBRA)
+            px(s, x_tr + 4, y_ombro + 10, 5, 1, PALETO_LUZ)
 
-            # 6. Braço da frente articulado
+            px(s, cx + 3, y_ombro + 2, 5, alt_tronco - 3, CAMISA)
+            px(s, cx + 3, y_ombro + 2, 1, alt_tronco - 3, CAMISA_SOMBRA)
+            px(s, cx + 5, y_ombro + 5, 1, 1, CONTORNO)
+            px(s, cx + 5, y_ombro + 9, 1, 1, CONTORNO)
+
+            # --- 4. BRAÇO DA FRENTE ESTENDIDO ---
+            x_br_f = cx - 4 + braco_frente
+            y_br_f = y_ombro + 3
+            px(s, x_br_f, y_br_f, 11, 7, CONTORNO)
+            px(s, x_br_f + 4, y_br_f + 2, 10, 6, CONTORNO)
+            px(s, x_br_f + 1, y_br_f + 1, 9, 5, PALETO_LUZ)
+            px(s, x_br_f + 5, y_br_f + 3, 8, 4, PALETO)
+            px(s, x_br_f + 13, y_br_f + 3, 2, 4, CAMISA)
+            px(s, x_br_f + 14, y_br_f + 2, 6, 6, CONTORNO)
+            px(s, x_br_f + 15, y_br_f + 3, 4, 4, PELE)
+            px(s, x_br_f + 15, y_br_f + 3, 3, 2, PELE_LUZ)
+
+            # --- 5. CABEÇA ARREDONDADA, SOBRANCELHA SEVERA E BARBA CHEIA ---
+            x_cab = cx - 9
+            px(s, x_cab + 4, y_cabeca - 3, 11, 18, CONTORNO)
+            px(s, x_cab + 2, y_cabeca - 1, 15, 16, CONTORNO)
+            px(s, x_cab + 1, y_cabeca + 1, 17, 13, CONTORNO)
+
+            px(s, x_cab + 4, y_cabeca - 2, 11, 15, PELE)
+            px(s, x_cab + 2, y_cabeca, 15, 13, PELE)
+            px(s, x_cab + 7, y_cabeca - 1, 6, 2, PELE_LUZ)
+            px(s, x_cab + 9, y_cabeca - 1, 3, 1, PELE_BRILHO)
+            px(s, x_cab + 9, y_cabeca + 3, 5, 1, PELE_SOMBRA)
+
+            px(s, x_cab, y_cabeca + 1, 4, 7, CONTORNO)
+            px(s, x_cab + 1, y_cabeca + 1, 3, 6, BRANCO)
+            px(s, x_cab + 2, y_cabeca, 2, 2, BRANCO_LUZ)
+            px(s, x_cab + 1, y_cabeca + 5, 2, 2, BRANCO_SOMBRA)
+
+            px(s, x_cab + 2, y_cabeca + 7, 4, 5, CONTORNO)
+            px(s, x_cab + 2, y_cabeca + 8, 3, 3, PELE)
+            px(s, x_cab + 3, y_cabeca + 9, 1, 2, PELE_SOMBRA)
+
+            px(s, x_cab + 10, y_cabeca + 7, 7, 3, CONTORNO)
+            px(s, x_cab + 10, y_cabeca + 8, 3, 2, OLHO_BRANCO)
+            px(s, x_cab + 12, y_cabeca + 8, 1, 2, OLHO_IRIS)
+            px(s, x_cab + 15, y_cabeca + 8, 2, 2, OLHO_BRANCO)
+            px(s, x_cab + 16, y_cabeca + 8, 1, 2, OLHO_IRIS)
             if chasing:
-                mao_x = cx + 11 + passo * 2.0
-                mao_y = y_ombro + 6 + passo_oposto * 1.5
-            else:
-                mao_x = cx + 2 + passo_oposto * 5.0
-                mao_y = y_cintura - 1 - abs(passo_oposto) * 1.5
+                px(s, x_cab + 12, y_cabeca + 8, 1, 1, (230, 40, 40))
+                px(s, x_cab + 16, y_cabeca + 8, 1, 1, (230, 40, 40))
 
-            desenhar_braco(
-                s,
-                x_ombro=cx - 4,
-                y_ombro=y_ombro + 4,
-                x_mao=mao_x,
-                y_mao=mao_y,
-                cor_manga=PAL["M"],
-                cor_luz=PAL["N"],
-                frente=True,
-            )
+            px(s, x_cab + 8, y_cabeca + 4, 5, 3, CONTORNO)
+            px(s, x_cab + 9, y_cabeca + 5, 4, 2, BRANCO_LUZ)
+            px(s, x_cab + 12, y_cabeca + 6, 4, 2, BRANCO)
+            px(s, x_cab + 15, y_cabeca + 5, 4, 2, BRANCO_LUZ)
+
+            px(s, x_cab + 14, y_cabeca + 8, 5, 4, CONTORNO)
+            px(s, x_cab + 14, y_cabeca + 8, 4, 3, PELE)
+            px(s, x_cab + 15, y_cabeca + 8, 2, 2, PELE_LUZ)
+            px(s, x_cab + 14, y_cabeca + 10, 4, 1, PELE_SOMBRA)
+
+            px(s, x_cab + 6, y_cabeca + 9, 2, 5, BRANCO)
+            px(s, x_cab + 6, y_cabeca + 12, 13, 6, CONTORNO)
+            px(s, x_cab + 8, y_cabeca + 16, 9, 3, CONTORNO)
+            px(s, x_cab + 7, y_cabeca + 12, 11, 5, BRANCO)
+            px(s, x_cab + 9, y_cabeca + 16, 7, 2, BRANCO_SOMBRA)
+            px(s, x_cab + 10, y_cabeca + 11, 8, 3, BRANCO_LUZ)
+            px(s, x_cab + 9, y_cabeca + 13, 2, 2, BRANCO)
+            px(s, x_cab + 17, y_cabeca + 12, 2, 3, BRANCO)
+            px(s, x_cab + 11, y_cabeca + 14, 6, 1, BRANCO_SOMBRA)
 
             return s
 
         direita = {"walk": [], "chase": []}
         esquerda = {"walk": [], "chase": []}
-        for f in range(6):
+        for f in range(4):
             q_walk = desenhar_quadro(False, f)
             q_chase = desenhar_quadro(True, f)
             direita["walk"].append(q_walk)
@@ -750,7 +700,7 @@ class Librarian(pygame.sprite.Sprite):
             direita["chase"].append(q_chase)
             esquerda["chase"].append(pygame.transform.flip(q_chase, True, False))
         return direita, esquerda
-        
+
     def reset_to_grid(self, x, y):
         self.grid_x = int(x)
         self.grid_y = int(y)
