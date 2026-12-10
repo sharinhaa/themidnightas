@@ -143,16 +143,15 @@ class PortaAutomatica(pygame.sprite.Sprite):
                 self.image = self.img_fechada
                 self.game.audio.play_at("door_close", self.rect.center)
 
-    def _ordem_natural(caminho):
-       return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", caminho.name)]
+def _ordem_natural(caminho):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", caminho.name)]
 
 class Player(Entidade):
     QUADRO = (64, 80)        # tamanho do quadro final na tela
     PES = (32, 56)           # ponto (x, y) do quadro onde ficam os pés
     TAM_MAX = (54, 72)       # largura/altura máximas do personagem dentro do quadro
     NOMES = ("idle", "walk", "run", "crouch")
-    INTERVALOS = {"idle": 420, "walk": 125, "crouch": 180}   # ms por quadro
-
+    INTERVALOS = {"idle": 420, "walk": 125, "run": 95, "crouch": 180}   # ms por quadro
 
     def __init__(self, game, x, y):
         super().__init__(game, x, y)
@@ -168,15 +167,220 @@ class Player(Entidade):
         self.hitbox = pygame.Rect(0, 0, tilesize - 10, tilesize - 10)
         self.hitbox.center = self.rect.center
 
-        self.animacoes = self.carregar_animacoes()
+        self.animacoes, self.animacoes_esq = self.carregar_animacoes()
         self.image = self.animacoes["idle"][0]
-        self.rect = self.image.get_rect(
-             center = self.hitbox.center
-        )
+        self.rect = self.image.get_rect(center=self.hitbox.center)
 
-    def carregar_animacoes (self):
+    def _criar_fallback(self):
+        W, H = self.QUADRO  # (64, 80)
+
+        # Paleta extraída diretamente da arte de referência
+        CONTORNO = (12, 11, 16)
+        CABELO = (18, 16, 20)
+        CABELO_MECHA = (34, 28, 30)
+        CABELO_LUZ = (56, 46, 44)
+
+        PELE = (198, 122, 68)
+        PELE_LUZ = (224, 152, 94)
+        PELE_SOMBRA = (148, 84, 44)
+        OLHO_BRANCO = (238, 240, 244)
+        OLHO_IRIS = (22, 24, 30)
+
+        BLAZER = (14, 38, 66)
+        BLAZER_LUZ = (26, 58, 96)
+        BLAZER_SOMBRA = (8, 22, 42)
+        CAMISA = (218, 220, 224)
+        CAMISA_SOMBRA = (165, 170, 178)
+        GRAVATA = (12, 28, 52)
+
+        CALCA = (18, 18, 22)
+        CALCA_LUZ = (32, 32, 38)
+        TENIS = (20, 22, 26)
+        SOLA = (178, 182, 188)
+        SOLA_SOMBRA = (115, 120, 128)
+
+        def px(surf, x, y, w, h, cor):
+            pygame.draw.rect(surf, cor, (int(x), int(y), int(w), int(h)))
+
+        def desenhar_quadro(modo, frame):
+            s = pygame.Surface((W, H), pygame.SRCALPHA)
+            cx = self.PES[0]      # 32
+            base_y = self.PES[1]  # 56
+
+            # Sombra suave no chão
+            sombra_w = 28 if modo == "crouch" else 24
+            sombra_surf = pygame.Surface((sombra_w, 7), pygame.SRCALPHA)
+            pygame.draw.ellipse(sombra_surf, (0, 0, 0, 120), (0, 0, sombra_w, 7))
+            s.blit(sombra_surf, (cx - sombra_w // 2, base_y - 3))
+
+            agachado = (modo == "crouch")
+            bob = 0
+            passo_esq = 0
+            passo_dir = 0
+            braco_tras = 0
+            braco_frente = 0
+
+            if modo == "idle":
+                bob = 1 if frame == 1 else 0
+            elif modo == "walk":
+                # Ciclo inspirado na passada larga da referência
+                ciclo = [
+                    (0, -5, 5, 4, -4),
+                    (-1, -1, 1, 1, -1),
+                    (0, 5, -5, -4, 4),
+                    (-1, 1, -1, -1, 1),
+                ]
+                bob, passo_esq, passo_dir, braco_tras, braco_frente = ciclo[frame % 4]
+            elif modo == "crouch":
+                bob = 1 if frame == 1 else 0
+                passo_esq = -3 if frame == 1 else 0
+                passo_dir = 3 if frame == 1 else 0
+
+            y_cintura = (base_y - 12 if agachado else base_y - 16) + bob
+            alt_tronco = 11 if agachado else 14
+            y_ombro = y_cintura - alt_tronco
+            y_cabeca = y_ombro - 19
+
+            # --- 1. PERNAS (CALÇA PRETA) E TÊNIS PRETO COM SOLA/BIQUEIRA CINZA ---
+            if agachado:
+                px(s, cx - 8 + passo_esq, base_y - 11, 7, 7, CALCA)
+                px(s, cx + 1 + passo_dir, base_y - 10, 7, 6, CALCA_LUZ)
+                # Tênis esquerdo
+                px(s, cx - 9 + passo_esq, base_y - 5, 9, 3, TENIS)
+                px(s, cx - 2 + passo_esq, base_y - 5, 2, 3, SOLA)
+                px(s, cx - 9 + passo_esq, base_y - 2, 9, 2, SOLA_SOMBRA)
+                # Tênis direito
+                px(s, cx + 1 + passo_dir, base_y - 5, 10, 3, TENIS)
+                px(s, cx + 8 + passo_dir, base_y - 5, 3, 3, SOLA)
+                px(s, cx + 1 + passo_dir, base_y - 2, 10, 2, SOLA)
+            else:
+                y_pe_e = base_y - 5 - max(0, -passo_esq // 3)
+                y_pe_d = base_y - 5 - max(0, -passo_dir // 3)
+                # Perna de trás
+                px(s, cx - 5 + passo_esq, y_cintura, 6, y_pe_e - y_cintura, CALCA)
+                # Perna da frente
+                px(s, cx + passo_dir, y_cintura, 6, y_pe_d - y_cintura, CALCA_LUZ)
+                # Tênis de trás
+                px(s, cx - 6 + passo_esq, y_pe_e, 8, 3, TENIS)
+                px(s, cx + passo_esq, y_pe_e, 2, 2, SOLA)
+                px(s, cx - 6 + passo_esq, y_pe_e + 3, 8, 2, SOLA_SOMBRA)
+                # Tênis da frente (com biqueira e sola clara)
+                px(s, cx + passo_dir, y_pe_d, 9, 3, TENIS)
+                px(s, cx + 6 + passo_dir, y_pe_d, 3, 3, SOLA)
+                px(s, cx + 2 + passo_dir, y_pe_d, 2, 1, CAMISA)
+                px(s, cx + passo_dir, y_pe_d + 3, 9, 2, SOLA)
+
+            # --- 2. BRAÇO DA FRENTE/DIREITO (AVANÇADO NO PASSO) ---
+            x_br_frente = cx + 4 + braco_frente + (1 if agachado else 0)
+            y_br_frente = y_ombro + 2
+            px(s, x_br_frente - 1, y_br_frente - 1, 6, alt_tronco - 1, CONTORNO)
+            px(s, x_br_frente, y_br_frente, 4, alt_tronco - 3, BLAZER)
+            px(s, x_br_frente, y_br_frente + alt_tronco - 3, 4, 3, PELE)
+            px(s, x_br_frente + 2, y_br_frente + alt_tronco - 3, 2, 2, PELE_LUZ)
+
+            # --- 3. TRONCO (BLAZER AZUL-MARINHO + CAMISA BRANCA + GRAVATA AZUL) ---
+            larg_tronco = 15 if agachado else 13
+            x_tronco = cx - larg_tronco // 2 - 1
+            px(s, x_tronco - 1, y_ombro - 1, larg_tronco + 2, alt_tronco + 2, CONTORNO)
+            px(s, x_tronco, y_ombro, larg_tronco, alt_tronco, BLAZER)
+            px(s, x_tronco, y_ombro, 3, alt_tronco, BLAZER_LUZ)
+            px(s, x_tronco + larg_tronco - 2, y_ombro, 2, alt_tronco, BLAZER_SOMBRA)
+
+            # Camisa branca aberta no peito e gravata azul-marinho
+            px(s, cx + 1, y_ombro, 5, alt_tronco - 1, CAMISA)
+            px(s, cx + 1, y_ombro, 1, alt_tronco - 1, CAMISA_SOMBRA)
+            px(s, cx + 3, y_ombro + 1, 2, 2, GRAVATA)          # nó da gravata
+            px(s, cx + 2, y_ombro + 3, 3, alt_tronco - 5, GRAVATA)  # corpo da gravata
+            px(s, cx + 3, y_ombro + alt_tronco - 2, 1, 1, GRAVATA)  # ponta da gravata
+
+            # --- 4. BRAÇO DE TRÁS/ESQUERDO (EM DESTAQUE COMO NA IMAGEM) ---
+            x_br_tras = cx - 8 + braco_tras
+            y_br_tras = y_ombro + 1
+            px(s, x_br_tras - 1, y_br_tras - 1, 7, alt_tronco + 1, CONTORNO)
+            px(s, x_br_tras, y_br_tras, 5, alt_tronco - 2, BLAZER_LUZ)
+            px(s, x_br_tras, y_br_tras, 2, alt_tronco - 2, BLAZER)
+            # Mão fechada estilizada
+            px(s, x_br_tras - 1, y_br_tras + alt_tronco - 2, 6, 4, CONTORNO)
+            px(s, x_br_tras, y_br_tras + alt_tronco - 2, 5, 3, PELE)
+            px(s, x_br_tras + 1, y_br_tras + alt_tronco - 2, 3, 2, PELE_LUZ)
+
+            # --- 5. PESCOÇO E CABEÇA CHIBI/ANIME ---
+            x_cab = cx - 9 + (2 if agachado else 0)
+            # Pescoço
+            px(s, cx - 2, y_ombro - 2, 5, 3, PELE_SOMBRA)
+
+            # Base da cabeça (cabeça proporcionalmente maior como na referência)
+            px(s, x_cab + 1, y_cabeca + 2, 17, 16, CONTORNO)
+            px(s, x_cab, y_cabeca + 4, 19, 13, CONTORNO)
+            # Rosto moreno quente
+            px(s, x_cab + 2, y_cabeca + 5, 15, 12, PELE)
+            px(s, x_cab + 16, y_cabeca + 11, 2, 2, PELE)        # narizinho de perfil
+            px(s, x_cab + 14, y_cabeca + 7, 3, 4, PELE_LUZ)     # luz na testa/bochecha
+            px(s, x_cab + 3, y_cabeca + 15, 13, 2, PELE_SOMBRA) # sombra no queixo
+
+            # Orelha detalhada
+            px(s, x_cab + 4, y_cabeca + 10, 4, 5, PELE)
+            px(s, x_cab + 5, y_cabeca + 11, 2, 3, PELE_SOMBRA)
+
+            # Sobrancelha e olho grande estilo anime (esclera branca + pupila escura)
+            px(s, x_cab + 11, y_cabeca + 7, 5, 1, CABELO)
+            px(s, x_cab + 11, y_cabeca + 8, 5, 1, PELE_SOMBRA)
+            px(s, x_cab + 11, y_cabeca + 9, 5, 4, OLHO_BRANCO)
+            px(s, x_cab + 13, y_cabeca + 9, 2, 4, OLHO_IRIS)
+            px(s, x_cab + 11, y_cabeca + 9, 5, 1, CONTORNO)    # cílio superior
+
+            # Cabelo preto volumoso e arrepiado com várias mechas
+            px(s, x_cab + 1, y_cabeca - 2, 16, 6, CABELO)
+            px(s, x_cab - 1, y_cabeca + 1, 19, 6, CABELO)
+            px(s, x_cab - 2, y_cabeca + 4, 7, 9, CABELO)        # nuca volumosa
+            px(s, x_cab + 1, y_cabeca + 12, 4, 3, CABELO)       # ponta atrás do pescoço
+            # Pontas arrepiadas no topo e trás
+            px(s, x_cab + 4, y_cabeca - 4, 4, 2, CABELO)
+            px(s, x_cab + 10, y_cabeca - 3, 4, 2, CABELO)
+            px(s, x_cab - 3, y_cabeca + 6, 2, 3, CABELO)
+            px(s, x_cab + 17, y_cabeca + 4, 2, 3, CABELO)
+            # Franja caindo sobre a testa
+            px(s, x_cab + 8, y_cabeca + 5, 3, 5, CABELO)
+            px(s, x_cab + 12, y_cabeca + 5, 3, 3, CABELO)
+            px(s, x_cab + 15, y_cabeca + 5, 3, 4, CABELO)
+            # Reflexos sutis castanho-escuros nas mechas
+            px(s, x_cab + 5, y_cabeca - 1, 6, 2, CABELO_MECHA)
+            px(s, x_cab + 2, y_cabeca + 2, 5, 2, CABELO_MECHA)
+            px(s, x_cab + 7, y_cabeca, 3, 1, CABELO_LUZ)
+
+            return s
+
+        contagens = {"idle": 2, "walk": 4, "run": 4, "crouch": 2}
+        direita, esquerda = {}, {}
+        for nome in self.NOMES:
+            direita[nome], esquerda[nome] = [], []
+            for f in range(contagens[nome]):
+                quadro = desenhar_quadro(nome, f)
+                direita[nome].append(quadro)
+                esquerda[nome].append(pygame.transform.flip(quadro, True, False))
+        return direita, esquerda
+
+        contagens = {"idle": 2, "walk": 4, "run": 4, "crouch": 2}
+        direita, esquerda = {}, {}
+        for nome in self.NOMES:
+            direita[nome], esquerda[nome] = [], []
+            for f in range(contagens[nome]):
+                quadro = desenhar_quadro(nome, f)
+                direita[nome].append(quadro)
+                esquerda[nome].append(pygame.transform.flip(quadro, True, False))
+        return direita, esquerda
+
+        contagens = {"idle": 2, "walk": 4, "run": 4, "crouch": 2}
+        direita, esquerda = {}, {}
+        for nome in self.NOMES:
+            direita[nome], esquerda[nome] = [], []
+            for f in range(contagens[nome]):
+                quadro = desenhar_quadro(nome, f)
+                direita[nome].append(quadro)
+                esquerda[nome].append(pygame.transform.flip(quadro, True, False))
+        return direita, esquerda
+    def carregar_animacoes(self):
         base = Path(__file__).parent / "assets" / "carlos"
-        animacoes = {}
 
         brutos = {}
         for nome in self.NOMES:
@@ -185,7 +389,7 @@ class Player(Entidade):
             brutos[nome] = [pygame.image.load(str(a)).convert_alpha() for a in arquivos]
 
         if not brutos["idle"]:
-            raise FileNotFoundError(f"Sprites idle não encontrados em: {base / 'idle'}")
+            return self._criar_fallback()
 
         todos = [im for quadros in brutos.values() for im in quadros]
         tamanho = todos[0].get_size()
@@ -209,7 +413,7 @@ class Player(Entidade):
 
         direita, esquerda = {}, {}
         for nome in self.NOMES:
-            origem = brutos[nome] or brutos["idle"]   # animação ausente -> usa idle
+            origem = brutos[nome] or brutos["idle"]
             direita[nome], esquerda[nome] = [], []
             for im in origem:
                 recorte = pygame.transform.scale(im.subsurface(corte).copy(), novo)
@@ -219,11 +423,10 @@ class Player(Entidade):
                 esquerda[nome].append(pygame.transform.flip(quadro, True, False))
         return direita, esquerda
 
-
     def get_input(self):
         self.vx, self.vy = 0, 0
         keys = pygame.key.get_pressed()
-        
+
         if keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]:
             self.is_crouching = True
             speed = player_speed_crouch
@@ -231,12 +434,16 @@ class Player(Entidade):
             self.is_crouching = False
             speed = player_speed_base
 
-        if keys[pygame.K_LEFT] or keys[pygame.K_a]:  self.vx = -speed 
-        self.facing_left = True
-        if keys[pygame.K_RIGHT] or keys[pygame.K_d]: self.vx = speed
-        self.facing_left = False
-        if keys[pygame.K_UP] or keys[pygame.K_w]:    self.vy = -speed
-        if keys[pygame.K_DOWN] or keys[pygame.K_s]:  self.vy = speed
+        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+            self.vx = -speed
+            self.facing_left = True
+        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+            self.vx = speed
+            self.facing_left = False
+        if keys[pygame.K_UP] or keys[pygame.K_w]:
+            self.vy = -speed
+        if keys[pygame.K_DOWN] or keys[pygame.K_s]:
+            self.vy = speed
 
         if self.vx != 0 and self.vy != 0:
             self.vx *= 0.7071
@@ -247,12 +454,12 @@ class Player(Entidade):
     def move_and_collide(self, dt):
         self.x += self.vx * dt
         self.hitbox.centerx = int(self.x) + tilesize // 2
-        
+
         for wall in self.game.walls:
             if self.hitbox.colliderect(wall.hitbox):
                 if self.vx > 0:
                     self.hitbox.right = wall.hitbox.left
-                elif self.vx < 0: 
+                elif self.vx < 0:
                     self.hitbox.left = wall.hitbox.right
 
                 self.x = self.hitbox.centerx - tilesize // 2
@@ -260,7 +467,7 @@ class Player(Entidade):
 
         self.y += self.vy * dt
         self.hitbox.centery = int(self.y) + tilesize // 2
-        
+
         for wall in self.game.walls:
             if self.hitbox.colliderect(wall.hitbox):
                 if self.vy > 0:
@@ -271,19 +478,18 @@ class Player(Entidade):
                 self.y = self.hitbox.centery - tilesize // 2
                 self.vy = 0
 
-        def atualizar_animacao(self, dt):
-            if self.is_crouching:
-                nome = "crouch"
+    def atualizar_animacao(self, dt):
+        if self.is_crouching:
+            nome = "crouch"
+        elif self.vx or self.vy:
+            nome = "walk"
+        else:
+            nome = "idle"
 
-            elif self.vx or self.vy:
-                nome = "walk"
+        intervalo = self.INTERVALOS[nome]
 
-            else:
-                nome = "idle"
-                intervalo = self.INTERVALOS[nome]
-
-            if nome != self.animacao_atual:
-                  self.animacao_atual = nome
+        if nome != self.animacao_atual:
+            self.animacao_atual = nome
             self.frame_atual = 0
             self.tempo_animacao = 0
 
@@ -292,30 +498,34 @@ class Player(Entidade):
 
         while self.tempo_animacao >= intervalo:
             self.tempo_animacao -= intervalo
-            self.frame_atual = (
-                self.frame_atual + 1
-            ) % len(quadros)
+            self.frame_atual = (self.frame_atual + 1) % len(quadros)
 
         origem = self.animacoes_esq if self.facing_left else self.animacoes
         self.image = origem[nome][self.frame_atual]
         self.rect = self.image.get_rect(center=self.hitbox.center)
-    
+
     def update(self, dt):
         self.get_input()
         self.move_and_collide(dt)
         self.atualizar_animacao(dt)
 
 class Librarian(pygame.sprite.Sprite):
+    QUADRO = (64, 80)
+    PES = (32, 56)
+
     def __init__(self, game, x, y):
         super().__init__()
         self.game = game
-        
-        self.image = pygame.Surface((tilesize, tilesize), pygame.SRCALPHA)
-        pygame.draw.circle(self.image, (200, 30, 30), (tilesize // 2, tilesize // 2), tilesize // 2 - 2)
-        
+
+        self.animacoes_dir, self.animacoes_esq = self._criar_sprites()
+        self.frame_atual = 0
+        self.tempo_animacao = 0.0
+        self.facing_left = False
+
+        self.image = self.animacoes_dir["walk"][0]
         self.rect = self.image.get_rect()
         self.reset_to_grid(x, y)
-        
+
         self.speed = 110
         self.chase_speed = 130
         self.direction = pygame.math.Vector2(1, 0)
@@ -325,15 +535,232 @@ class Librarian(pygame.sprite.Sprite):
         self.path = []
         self.choose_next_cell()
 
+    def _criar_sprites(self):
+        W, H = self.QUADRO  # (64, 80)
+
+        PAL = {
+            "K": (14, 12, 16),       # Contorno escuro
+            "P": (206, 130, 76),     # Pele base
+            "L": (236, 168, 114),    # Pele iluminada
+            "B": (252, 206, 162),    # Brilho testa/nariz
+            "S": (148, 84, 44),      # Pele sombra
+            "W": (236, 238, 242),    # Branco barba/cabelo
+            "H": (252, 253, 255),    # Brilho barba/sobrancelha
+            "G": (164, 172, 184),    # Sombra barba/cabelo
+            "E": (246, 248, 252),    # Esclera olho
+            "I": (18, 20, 26),       # Íris olho
+            "R": (225, 38, 38),      # Olho vermelho perseguição
+            "M": (44, 34, 24),       # Paletó marrom base
+            "N": (66, 52, 38),       # Paletó luz
+            "D": (24, 18, 12),       # Paletó sombra
+            "C": (214, 210, 202),    # Camisa clara
+            "A": (156, 150, 142),    # Camisa sombra
+            "T": (34, 26, 20),       # Calça marrom
+            "U": (52, 42, 32),       # Calça luz
+            "Z": (20, 16, 13),       # Sapato
+            "Y": (48, 40, 32),       # Sapato brilho
+        }
+
+        # Cabeça (22x21) com olhos proporcionais, sobrancelhas brancas e barba cheia fechada
+        CABECA = [
+            "......KKKKKKKKKK......",
+            "....KKLLLLBBBBLLKK....",
+            "...KLLLLLLLLBBBBLLK...",
+            "..KLLLLLLLLLLLLLLPPK..",
+            ".KWWKPPPPSSSSSSPPPPPK.",
+            "KWWWWKPPPPPPPPPPPPPPPK",
+            "KWWGWKPPPHHHHPPKKHHHK.",
+            "KWWGKPPPHHHHHHKKHHHHHK",
+            ".KWKKPPKKKEIKKPPKKEIWK",
+            ".KPPKPPKPPPPPPPPPPPPPK",
+            ".KPSPPPKPPPPPPLLLPPPPK",
+            ".KPSSPPKPPPPPPPLLPPPSK",
+            "..KPPWWKWHHHHHHHHHHWWK",
+            "..KWWWWWHHHHHHHHHHHHWWK",
+            "...KWWWHHWWWWWWWWWHWWK",
+            "...KWWWHWWGGGGGGGWWHWK",
+            "....KWWWWWWWWWWWWWWWK.",
+            ".....KWWGGGGGGGGWWWK..",
+            "......KKGGGGGGGGKK....",
+            "........KKKKKKKK......",
+        ]
+
+        # Tronco corpulento (22x16)
+        TRONCO = [
+            ".....KKKKKKKKKKKK.....",
+            "...KKNNNNNNNNMMMMKK...",
+            "..KNNNNNNMMMMMMMMMMK..",
+            ".KNNNNNMMMMMMMMMMCCMK.",
+            ".KNNNNMMMMMMMMMMCAAMK.",
+            "KNNNNMMMMMMMMMMCCKAMK.",
+            "KNNNMMMMMMMMMMMCCAMMK.",
+            "KNNNMMMMMMMMMMCCKAMMK.",
+            "KNNNMMMMMMMMMMCCAMMMK.",
+            "KNNNMMKKKKMMMMCCAMMMK.",
+            "KNNNMMKDDKMMMMCCAMMMK.",
+            "KNNNMMMMMMMMMMCCAMMMK.",
+            ".KNNMMMMMMMMMMCCAMMK..",
+            ".KDDMMMMMMMMMMCCAMMK..",
+            "..KKDDDDDDDDDDKKKKK...",
+            "....KKKKKKKKKK........",
+        ]
+
+        def blit_mapa(surf, mapa, ox, oy, chasing=False):
+            for ry, linha in enumerate(mapa):
+                for rx, ch in enumerate(linha):
+                    if ch == ".":
+                        continue
+                    cor = PAL["R"] if (ch == "I" and chasing) else PAL[ch]
+                    surf.set_at((int(ox + rx), int(oy + ry)), cor)
+
+        def desenhar_perna(surf, x_quadril, y_quadril, x_pe, y_pe, cor_calca, cor_luz, frente=True):
+            passos = 12
+            for i in range(passos + 1):
+                t = i / passos
+                joelho = -2.0 * math.sin(t * math.pi) if frente else 1.2 * math.sin(t * math.pi)
+                px_c = x_quadril + (x_pe - x_quadril) * t + joelho
+                py_c = y_quadril + (y_pe - y_quadril) * t
+                pygame.draw.circle(surf, PAL["K"], (int(px_c), int(py_c)), 4)
+            for i in range(passos + 1):
+                t = i / passos
+                joelho = -2.0 * math.sin(t * math.pi) if frente else 1.2 * math.sin(t * math.pi)
+                px_c = x_quadril + (x_pe - x_quadril) * t + joelho
+                py_c = y_quadril + (y_pe - y_quadril) * t
+                pygame.draw.circle(surf, cor_calca, (int(px_c), int(py_c)), 3)
+                surf.set_at((int(px_c) - 1, int(py_c)), cor_luz)
+
+            sx, sy = int(x_pe) - 3, int(y_pe)
+            pygame.draw.ellipse(surf, PAL["K"], (sx - 1, sy - 2, 11, 6))
+            pygame.draw.ellipse(surf, PAL["Z"], (sx, sy - 1, 9, 4))
+            pygame.draw.line(surf, PAL["Y"], (sx + 2, sy), (sx + 6, sy))
+
+        def desenhar_braco(surf, x_ombro, y_ombro, x_mao, y_mao, cor_manga, cor_luz, frente=True):
+            passos = 12
+            for i in range(passos + 1):
+                t = i / passos
+                cotovelo = -2.5 * math.sin(t * math.pi) if frente else 1.5 * math.sin(t * math.pi)
+                bx = x_ombro + (x_mao - x_ombro) * t + cotovelo
+                by = y_ombro + (y_mao - y_ombro) * t + abs(cotovelo) * 0.35
+                pygame.draw.circle(surf, PAL["K"], (int(bx), int(by)), 4)
+            for i in range(passos + 1):
+                t = i / passos
+                cotovelo = -2.5 * math.sin(t * math.pi) if frente else 1.5 * math.sin(t * math.pi)
+                bx = x_ombro + (x_mao - x_ombro) * t + cotovelo
+                by = y_ombro + (y_mao - y_ombro) * t + abs(cotovelo) * 0.35
+                pygame.draw.circle(surf, cor_manga, (int(bx), int(by)), 3)
+                surf.set_at((int(bx) - 1, int(by) - 1), cor_luz)
+
+            # Mão fechada na ponta da manga (sem círculo separado)
+            mx, my = int(x_mao), int(y_mao)
+            pygame.draw.circle(surf, PAL["K"], (mx, my), 4)
+            pygame.draw.circle(surf, PAL["P"], (mx, my), 3)
+            surf.set_at((mx, my - 1), PAL["L"])
+
+        def desenhar_quadro(chasing, frame):
+            s = pygame.Surface((W, H), pygame.SRCALPHA)
+            cx = self.PES[0]      # 32
+            base_y = self.PES[1]  # 56
+
+            fase = (frame / 6.0) * 2.0 * math.pi
+            passo = math.sin(fase)
+            passo_oposto = math.sin(fase + math.pi)
+
+            ergue_dir = max(0.0, -math.cos(fase)) * 2.5
+            ergue_esq = max(0.0, -math.cos(fase + math.pi)) * 2.5
+            bob = int(round(abs(math.cos(fase)) * 1.5))
+
+            sombra_surf = pygame.Surface((34, 8), pygame.SRCALPHA)
+            pygame.draw.ellipse(sombra_surf, (0, 0, 0, 125), (0, 0, 34, 8))
+            s.blit(sombra_surf, (cx - 17, base_y - 3))
+
+            y_cintura = base_y - 14 + bob
+            y_ombro = y_cintura - 14
+            y_cabeca = y_ombro - 16
+
+            # 1. Perna de trás
+            desenhar_perna(
+                s,
+                x_quadril=cx - 3,
+                y_quadril=y_cintura,
+                x_pe=cx - 4 + passo_oposto * 6.5,
+                y_pe=base_y - 3 - ergue_esq,
+                cor_calca=PAL["T"],
+                cor_luz=PAL["U"],
+                frente=False,
+            )
+
+            # 2. Perna da frente
+            desenhar_perna(
+                s,
+                x_quadril=cx + 2,
+                y_quadril=y_cintura,
+                x_pe=cx + 2 + passo * 6.5,
+                y_pe=base_y - 3 - ergue_dir,
+                cor_calca=PAL["U"],
+                cor_luz=PAL["M"],
+                frente=True,
+            )
+
+            # 3. Braço de trás
+            desenhar_braco(
+                s,
+                x_ombro=cx - 6,
+                y_ombro=y_ombro + 4,
+                x_mao=cx - 6 + passo * 4.5,
+                y_mao=y_cintura - 1,
+                cor_manga=PAL["D"],
+                cor_luz=PAL["M"],
+                frente=False,
+            )
+
+            # 4. Tronco encorpado
+            blit_mapa(s, TRONCO, cx - 11, y_ombro, chasing)
+
+            # 5. Cabeça expressiva com barba fechada e olhos proporcionais
+            blit_mapa(s, CABECA, cx - 10, y_cabeca, chasing)
+
+            # 6. Braço da frente articulado
+            if chasing:
+                mao_x = cx + 11 + passo * 2.0
+                mao_y = y_ombro + 6 + passo_oposto * 1.5
+            else:
+                mao_x = cx + 2 + passo_oposto * 5.0
+                mao_y = y_cintura - 1 - abs(passo_oposto) * 1.5
+
+            desenhar_braco(
+                s,
+                x_ombro=cx - 4,
+                y_ombro=y_ombro + 4,
+                x_mao=mao_x,
+                y_mao=mao_y,
+                cor_manga=PAL["M"],
+                cor_luz=PAL["N"],
+                frente=True,
+            )
+
+            return s
+
+        direita = {"walk": [], "chase": []}
+        esquerda = {"walk": [], "chase": []}
+        for f in range(6):
+            q_walk = desenhar_quadro(False, f)
+            q_chase = desenhar_quadro(True, f)
+            direita["walk"].append(q_walk)
+            esquerda["walk"].append(pygame.transform.flip(q_walk, True, False))
+            direita["chase"].append(q_chase)
+            esquerda["chase"].append(pygame.transform.flip(q_chase, True, False))
+        return direita, esquerda
+        
     def reset_to_grid(self, x, y):
         self.grid_x = int(x)
         self.grid_y = int(y)
         self.pos = pygame.math.Vector2(
-            self.grid_x * tilesize + tilesize // 2, 
+            self.grid_x * tilesize + tilesize // 2,
             self.grid_y * tilesize + tilesize // 2
         )
         self.rect = self.image.get_rect(center=(int(self.pos.x), int(self.pos.y)))
-        self.hitbox = self.rect.inflate(-8, -8)
+        self.hitbox = pygame.Rect(0, 0, tilesize - 8, tilesize - 8)
+        self.hitbox.center = (int(self.pos.x), int(self.pos.y))
         self.target_grid = (self.grid_x, self.grid_y)
         self.target_pos = pygame.math.Vector2(self.pos)
         self.last_grid = (self.grid_x, self.grid_y)
@@ -363,7 +790,7 @@ class Librarian(pygame.sprite.Sprite):
 
         self.last_grid = (self.grid_x, self.grid_y)
         self.target_grid = next_cell
-        
+
         target_x = next_cell[0] * tilesize + tilesize // 2
         target_y = next_cell[1] * tilesize + tilesize // 2
         self.target_pos = pygame.math.Vector2(target_x, target_y)
@@ -426,7 +853,7 @@ class Librarian(pygame.sprite.Sprite):
         return False
 
     def update(self, dt):
-        player_center = self.game.player.rect.center
+        player_center = self.game.player.hitbox.center
         player_grid = (
             int(self.game.player.hitbox.centerx // tilesize),
             int(self.game.player.hitbox.centery // tilesize)
@@ -476,11 +903,25 @@ class Librarian(pygame.sprite.Sprite):
         if distance > 0:
             self.direction = target_vector.normalize()
             self.pos += self.direction * current_speed * dt
-            self.rect.center = (int(self.pos.x), int(self.pos.y))
-            self.hitbox.center = self.rect.center
+            if self.direction.x < -0.1:
+                self.facing_left = True
+            elif self.direction.x > 0.1:
+                self.facing_left = False
+
+        intervalo = 110 if self.is_chasing else 160
+        self.tempo_animacao += dt * 1000
+        while self.tempo_animacao >= intervalo:
+            self.tempo_animacao -= intervalo
+            self.frame_atual = (self.frame_atual + 1) % 4
+
+        modo = "chase" if self.is_chasing else "walk"
+        banco = self.animacoes_esq if self.facing_left else self.animacoes_dir
+        self.image = banco[modo][self.frame_atual]
+        self.hitbox.center = (int(self.pos.x), int(self.pos.y))
+        self.rect = self.image.get_rect(center=self.hitbox.center)
 
     def check_player_detection(self):
-        player_center = self.game.player.rect.center
+        player_center = self.game.player.hitbox.center
         to_player = pygame.math.Vector2(player_center) - self.pos
         dist_to_player = to_player.length()
 
@@ -488,7 +929,7 @@ class Librarian(pygame.sprite.Sprite):
             self.game.trigger_catch()
 
     def get_radar_status(self):
-        player_center = self.game.player.rect.center
+        player_center = self.game.player.hitbox.center
         dist = self.pos.distance_to(player_center)
 
         if dist > self.radar_range:
@@ -526,7 +967,6 @@ class Librarian(pygame.sprite.Sprite):
         cone_surface = pygame.Surface((width, height), pygame.SRCALPHA)
         pygame.draw.polygon(cone_surface, (200, 0, 0, 90), [p1, p2, p3])
         surface.blit(cone_surface, (0, 0))
-
 class Obstaculo(pygame.sprite.Sprite):
     def __init__(self, col, row, tile_type, letter_id=""):
         super().__init__()

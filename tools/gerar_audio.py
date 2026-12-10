@@ -1,9 +1,9 @@
 import os
-import wave 
+import wave
 
 import numpy as np
 from scipy import signal
-from scipy.signal import fftconvole
+from scipy.signal import fftconvolve
 
 SR = 44100
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio"))
