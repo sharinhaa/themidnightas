@@ -4,8 +4,10 @@
 			"path": "."
 		},
 		{
-			"path": "../../seminário"
+			"path": "../../../../Downloads/sprites"
 		}
 	],
-	"settings": {}
+	"settings": {
+		"python-envs.defaultEnvManager": "ms-python.python:system"
+	}
 }
